@@ -38,8 +38,6 @@ public sealed class RsvpSettings
 
 public sealed class CalendarSettings
 {
-	public string GoogleUrl { get; set; } = "";
-	public string OutlookUrl { get; set; } = "";
 	public string FileName { get; set; } = "wedding.ics";
 	public string EventId { get; set; } = "";
 }

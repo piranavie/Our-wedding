@@ -9,6 +9,7 @@
 	<Compile Include="../../src/WeddingInvitation/Models/*.cs" Link="Models/%(Filename)%(Extension)" />
 	<Compile Include="../../src/WeddingInvitation/Services/CalendarService.cs" Link="Services/CalendarService.cs" />
 	<Compile Include="../../src/WeddingInvitation/Services/ConfigurationService.cs" Link="Services/ConfigurationService.cs" />
+	<Compile Include="../../src/WeddingInvitation/Services/RsvpPreviewSession.cs" Link="Services/RsvpPreviewSession.cs" />
 	<None Include="../../src/WeddingInvitation/wwwroot/config.json" Link="config.json" CopyToOutputDirectory="PreserveNewest" />
 	<None Include="../configuration-cases.json" Link="configuration-cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

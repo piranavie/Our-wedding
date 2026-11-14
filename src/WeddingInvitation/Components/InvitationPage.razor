@@ -133,9 +133,7 @@
         @if (_rsvpVisited)
         {
             <section class="original-rsvp-screen" hidden="@(_screen != Screen.Rsvp)" aria-label="Wedding RSVP">
-                <div class="rsvp-ornament" id="rsvp-screen-title" tabindex="-1"><span class="sr-only">Wedding RSVP</span><span aria-hidden="true">✦ ❀ ✦</span></div>
-                <RsvpPanel Config="Config" />
-                <button class="button-subtle" type="button" @onclick="OpenDetails">← Back to wedding details</button>
+                <RsvpPanel Config="Config" OnBack="OpenDetails" />
                 <p class="quiet">Your invitation link is private. Please share it only with your household.</p>
             </section>
         }
@@ -222,7 +220,7 @@
     private void Navigate(Screen screen, string target) { _screen = screen; _focusTarget = target; _scrollToTop = true; _trackingTouch = false; }
     private void OpenProgramme() => Navigate(Screen.Programme, "programme-title");
     private void OpenDetails() => Navigate(Screen.Details, "details-title");
-    private void OpenRsvp() { _rsvpVisited = true; Navigate(Screen.Rsvp, "rsvp-screen-title"); }
+    private void OpenRsvp() { _rsvpVisited = true; Navigate(Screen.Rsvp, "rsvp-title"); }
     private void ReturnToCards() { _card = 1; Navigate(Screen.Cards, "invitation-title"); }
     private void TouchStart(TouchEventArgs e)
     {

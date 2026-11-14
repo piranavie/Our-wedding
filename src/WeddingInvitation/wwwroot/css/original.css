@@ -1,7 +1,6 @@
 :root{
   color-scheme:dark;
   --gold:#e4c48a;
-  --gold-deep:#b8873f;
   --ease-out:cubic-bezier(.22,.8,.24,1);
   --ease-io:cubic-bezier(.65,0,.35,1);
   --foil:linear-gradient(115deg,#f6dc9c,#b8873f 35%,#f3d593 50%,#a8783a 65%,#e9c47c);
@@ -27,8 +26,6 @@ button{font:inherit;color:inherit}
 
 /* ---------- Layout ---------- */
 .stage{position:relative;min-height:100dvh;display:flex;flex-direction:column;align-items:center;isolation:isolate}
-.topline{position:relative;z-index:8;padding-top:max(16px,env(safe-area-inset-top));text-align:center;letter-spacing:.24em;text-transform:uppercase;color:#f2d6a0;font-size:clamp(10px,2.2vw,13px);opacity:.9;transition:opacity .8s var(--ease-out),transform .8s var(--ease-out)}
-.topline span{display:block;font-family:'Great Vibes',cursive;letter-spacing:0;word-spacing:.22em;text-transform:none;font-size:clamp(26px,6vw,37px);margin-top:4px;color:#f9e3bd}
 .area{position:relative;flex:1 0 auto;width:100%;padding:clamp(24px,5dvh,48px) 0;display:grid;place-items:center}
 .area>*{grid-area:1/1}
 
@@ -79,7 +76,6 @@ button{font:inherit;color:inherit}
 .is-open .env-card{transform:translateY(-66%);transition-delay:1.25s}
 .is-open .env-wrap{transform:translateY(calc(var(--env-w) * .2))}
 .is-out .env-wrap{position:absolute;transform:translateY(calc(var(--env-w) * .75));opacity:0;pointer-events:none}
-.is-open .topline{display:none}
 
 /* ---------- Cards ---------- */
 .deck{position:absolute;height:var(--card-h);aspect-ratio:2/3;visibility:hidden;touch-action:pan-y;scroll-margin-top:24px;user-select:none;-webkit-user-select:none}
@@ -115,14 +111,12 @@ button{font:inherit;color:inherit}
 @keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes shine{to{transform:translateX(120%)}}
 @keyframes fall{to{transform:translate3d(45px,110vh,0) rotate(180deg);opacity:0}}
-@media(max-height:620px){.topline span{font-size:24px}.env-hint h1{font-size:32px}}
+@media(max-height:620px){.env-hint h1{font-size:32px}}
 @media(prefers-reduced-motion:reduce){
   .envelope,.tassel,.petal,.backdrop:after,.tap-ring,.env-hint p{animation:none!important}
   .flap,.env-card,.env-wrap,.seal,.card{transition-duration:.35s!important;transition-delay:0s!important}
 }
 
-/* RSVP finale */
-.rsvp-ornament{font-size:30px;color:var(--gold);margin-bottom:12px}
 @keyframes reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 /* ---------- Invitation card reveal ---------- */
@@ -150,9 +144,6 @@ button{font:inherit;color:inherit}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 
-
-/* ---------- Live countdown ---------- */
-.countdown{display:flex;justify-content:center;gap:clamp(6px,2vw,12px);margin-top:18px}
 
 /* ---------- Programme screen (Thaali ceremony) ---------- */
 .programme-screen{position:fixed;inset:0;z-index:20;display:none;grid-template-rows:1fr auto;color:#f6e3c6;background:radial-gradient(ellipse at 50% 0%,#6a2a35,#2a0d16 55%,#170609)}

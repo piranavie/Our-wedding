@@ -28,8 +28,6 @@
     "contactUrl": ""
   },
   "calendar": {
-    "googleUrl": "https://calendar.google.com/calendar/render",
-    "outlookUrl": "https://outlook.live.com/calendar/0/deeplink/compose",
     "fileName": "prakanth-piranavie-wedding.ics",
     "eventId": "prakanth-piranavie-20270828@wedding-invitation"
   },

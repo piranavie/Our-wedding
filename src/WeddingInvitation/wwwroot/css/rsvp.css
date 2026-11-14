@@ -1,0 +1,213 @@
+/* RSVP presentation only. Keep form behavior in RsvpPanel.razor. */
+.original-rsvp-screen {
+    position: relative;
+    z-index: 8;
+    min-height: 100dvh;
+    padding: clamp(2rem, 6vw, 4rem) 1rem;
+    text-align: center;
+    background: transparent;
+}
+
+.rsvp-panel {
+    --rsvp-burgundy: #35121f;
+    --rsvp-gold: #e4c48a;
+    --rsvp-cream: #fff9ee;
+    --rsvp-soft: #ddc3aa;
+    --rsvp-border: #e4c48a40;
+    position: relative;
+    width: min(100%, 640px);
+    margin: 0 auto 1rem;
+    padding: clamp(1.25rem, 5vw, 2.75rem);
+    border: 1px solid var(--rsvp-border);
+    border-radius: 28px;
+    background: radial-gradient(ellipse at top, #642a3d66, transparent 55%), #230d17;
+    color: var(--rsvp-cream);
+    box-shadow: 0 24px 70px #08020480, inset 0 1px 0 #fff9ee14;
+    font: .95rem/1.6 "Segoe UI", system-ui, sans-serif;
+    text-align: left;
+}
+
+.rsvp-panel::before {
+    content: "";
+    position: absolute;
+    inset: -1px 25% auto;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--rsvp-gold), transparent);
+    pointer-events: none;
+}
+
+/* Heading and compact countdown. */
+.rsvp-heading { text-align: center; }
+
+.rsvp-emblem {
+    display: grid;
+    place-items: center;
+    width: 84px;
+    height: 84px;
+    margin: 0 auto 1.25rem;
+    border: 1px solid var(--rsvp-border);
+    border-radius: 50%;
+    background: #e4c48a08;
+    color: var(--rsvp-gold);
+    box-shadow: 0 0 0 7px #e4c48a05;
+}
+
+.rsvp-emblem svg { width: 60px; height: 48px; }
+.rsvp-eyebrow { margin: 0; color: var(--rsvp-gold); font-size: .65rem; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; }
+.rsvp-heading h2 { margin: .5rem 0 .8rem; color: var(--rsvp-cream); font-size: clamp(2.4rem, 7vw, 3.5rem); font-weight: 500; line-height: 1.15; }
+.rsvp-intro { max-width: 40ch; margin: 0 auto; color: var(--rsvp-soft); font-size: .9rem; line-height: 1.8; }
+.rsvp-intro strong { color: var(--rsvp-gold); font-weight: 600; }
+
+.rsvp-countdown {
+    margin: 1.5rem 0;
+    padding: 1.25rem 0;
+    border-block: 1px solid var(--rsvp-border);
+    text-align: center;
+}
+
+.rsvp-countdown .countdown { margin: 0; }
+.rsvp-countdown .eyebrow { margin: 0 0 .8rem; color: var(--rsvp-soft); font: 600 .6rem/1.5 "Segoe UI", system-ui, sans-serif; letter-spacing: .15em; }
+.rsvp-countdown .countdown-units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; max-width: 340px; margin: auto; }
+.rsvp-countdown .countdown-units span { min-width: 0; padding: .5rem .25rem; border: 1px solid var(--rsvp-border); border-radius: 10px; background: #10050a40; color: var(--rsvp-soft); font: .6rem/1.6 "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; }
+.rsvp-countdown .countdown-units strong { color: var(--rsvp-gold); font-size: clamp(1.5rem, 5vw, 2rem); line-height: 1.2; }
+.rsvp-local-deadline { margin: .8rem 0 0; color: var(--rsvp-soft); font-size: .7rem; }
+
+/* Attendance is an explicit choice; only the confirm button submits. */
+.rsvp-attendance > .quiet { margin: 0 0 1rem; color: var(--rsvp-soft); font-size: .8rem; text-align: center; }
+.rsvp-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+
+.rsvp-choice {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 18px;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 68px;
+    padding: 1rem;
+    border: 1px solid var(--rsvp-border);
+    border-radius: 14px;
+    background: var(--rsvp-burgundy);
+    color: var(--rsvp-cream);
+    box-shadow: none;
+    font: inherit;
+    letter-spacing: normal;
+    text-align: left;
+    white-space: normal;
+    transition: transform .2s ease, background .2s ease, border-color .2s ease;
+}
+
+.rsvp-choice strong { min-width: 0; font-size: .9rem; line-height: 1.5; overflow-wrap: anywhere; }
+.rsvp-choice-mark { display: grid; place-items: center; height: 18px; }
+.rsvp-choice:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--rsvp-gold); background: #4b2031; color: var(--rsvp-cream); box-shadow: none; }
+.rsvp-choice:active:not(:disabled) { transform: translateY(0); }
+.rsvp-choice[aria-pressed="true"], .rsvp-choice[aria-pressed="true"]:hover:not(:disabled) { background: linear-gradient(135deg, #f5dfb5, var(--rsvp-gold)); border-color: var(--rsvp-gold); color: var(--rsvp-burgundy); }
+.rsvp-choice[aria-pressed="true"] .rsvp-choice-mark::after { content: "✓"; font-weight: 700; }
+.rsvp-choice:focus-visible { outline: 3px solid var(--rsvp-gold); outline-offset: 4px; }
+.rsvp-choice:disabled { opacity: .6; cursor: not-allowed; }
+
+/* Reuse the programme's gold trace, halo and sparkle illustrations. */
+.rsvp-choice > .gold-illustration { width: 52px; height: 44px; color: var(--rsvp-gold); pointer-events: none; }
+.rsvp-choice .gold-illustration :is(path, circle, ellipse) { vector-effect: non-scaling-stroke; stroke-width: 1.2px; }
+.rsvp-choice .art-halo { fill: currentColor; fill-opacity: .04; stroke: currentColor; stroke-opacity: .2; }
+.rsvp-choice .art-gold { fill: currentColor; fill-opacity: .12; }
+.rsvp-choice[aria-pressed="true"] .gold-illustration { color: var(--rsvp-burgundy); }
+.rsvp-choice .art-heart { transform-origin: 120px 95px; animation: rsvp-heartbeat 1.4s ease-in-out 1.8s infinite; }
+.rsvp-choice:disabled .gold-illustration *, .original-rsvp-screen[hidden] .gold-illustration * { animation: none; }
+
+/* Blend details into the panel, with a restrained gold focus highlight. */
+.rsvp-details {
+    position: relative;
+    margin-top: 1.25rem;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid var(--rsvp-border);
+    border-radius: 18px;
+    background: radial-gradient(ellipse at top left, #e4c48a0d, transparent 70%), linear-gradient(145deg, #42202d, #2b121f);
+    color: var(--rsvp-cream);
+    box-shadow: inset 0 1px 0 #fff9ee0d, 0 10px 28px #10050a26;
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+
+.rsvp-details::before { content: ""; position: absolute; inset: -1px 20% auto; height: 2px; background: linear-gradient(90deg, transparent, var(--rsvp-gold), transparent); pointer-events: none; }
+.rsvp-details:focus-within { border-color: #e4c48a88; box-shadow: 0 0 0 3px #e4c48a08, 0 10px 28px #10050a26; }
+.rsvp-details h3 { display: flex; align-items: center; gap: .85rem; margin: 0 0 1rem; color: var(--rsvp-gold); font-size: 1.65rem; font-weight: 500; }
+.rsvp-details h3::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--rsvp-border), transparent); }
+.rsvp-form label { margin: 1rem 0 .45rem; color: var(--rsvp-cream); font-size: .85rem; font-weight: 600; }
+.rsvp-details > label:first-of-type { margin-top: 0; }
+.rsvp-form input { min-width: 0; min-height: 52px; padding: .8rem 1rem; border: 1px solid #b38b59; border-radius: 10px; background: #230d17; color: var(--rsvp-cream); color-scheme: dark; font: 1rem/1.5 "Segoe UI", system-ui, sans-serif; box-shadow: inset 0 2px 6px #10050a33; }
+.rsvp-form input:focus { border-color: var(--rsvp-gold); box-shadow: 0 0 0 3px #e4c48a14; }
+.rsvp-form input:focus-visible { outline: 2px solid var(--rsvp-gold); outline-offset: 2px; }
+.rsvp-form input:disabled { background: #301d26; color: #c5b4b9; }
+.rsvp-form input.invalid { border: 2px solid #ffb9c1; }
+.rsvp-form .validation-message, .rsvp-form .validation-errors { font-size: .82rem; }
+.rsvp-details .validation-message { color: #ffb9c1; }
+.rsvp-decline-note { margin: 1rem 0 0; padding: .8rem 1rem; border-left: 3px solid var(--rsvp-gold); border-radius: 0 8px 8px 0; background: #e4c48a08; color: var(--rsvp-soft); font-size: .85rem; }
+
+/* Confirmation and navigation. */
+.rsvp-submit {
+    width: 100%;
+    min-height: 56px;
+    margin: 1.25rem 0 .5rem;
+    padding: .9rem 1.1rem;
+    border: 1px solid var(--rsvp-gold);
+    border-radius: 14px;
+    background: linear-gradient(120deg, #f3dbac, #c99750);
+    color: var(--rsvp-burgundy);
+    font: 600 .95rem/1.5 "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .025em;
+    box-shadow: 0 8px 24px #09030555;
+}
+
+.rsvp-submit:hover:not(:disabled) { background: linear-gradient(120deg, #ffe9c2, #d5aa67); color: var(--rsvp-burgundy); }
+.rsvp-submit svg { width: 20px; height: 20px; flex-shrink: 0; transition: transform .2s ease; }
+.rsvp-submit:hover:not(:disabled) svg { transform: translateX(3px); }
+.rsvp-panel > .button-subtle { display: flex; margin: .5rem auto; font: .78rem/1.5 "Segoe UI", system-ui, sans-serif; letter-spacing: normal; text-align: center; }
+.rsvp-panel > .quiet, .rsvp-panel > .text-link { display: block; margin: .75rem auto; color: var(--rsvp-soft); font-size: .78rem; text-align: center; }
+.rsvp-footer { margin: 1.5rem 0 1rem; color: var(--rsvp-gold); font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; font-style: italic; text-align: center; }
+.rsvp-panel > .rsvp-close { width: 100%; margin: 0; padding: 1rem .5rem .25rem; border-top: 1px solid var(--rsvp-border); border-radius: 0; color: var(--rsvp-soft); }
+
+/* One finite reveal, shared by the panel and conditional content. */
+.original-rsvp-screen:not([hidden]) .rsvp-panel,
+.rsvp-attending-fields,
+.rsvp-decline-note {
+    animation: rsvp-reveal .35s ease-out;
+}
+
+@keyframes rsvp-reveal {
+    from { opacity: .5; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rsvp-heartbeat {
+    0%, 40%, 100% { transform: scale(1); }
+    15% { transform: scale(1.1); }
+    28% { transform: scale(1.03); }
+    32% { transform: scale(1.07); }
+}
+
+@media (max-width: 480px) {
+    .rsvp-choices { grid-template-columns: 1fr; }
+    .rsvp-choice { min-height: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .original-rsvp-screen *, .original-rsvp-screen *::before, .original-rsvp-screen *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+    .rsvp-choice:hover:not(:disabled), .rsvp-submit:hover:not(:disabled) svg { transform: none; }
+}
+
+@media (forced-colors: active) {
+    .rsvp-panel, .rsvp-details, .rsvp-emblem { background: Canvas; color: CanvasText; border-color: ButtonText; }
+    .rsvp-details::before, .rsvp-details h3::after { background: CanvasText; }
+    .rsvp-form input, .rsvp-form input:disabled { background: Field; color: FieldText; border-color: FieldText; }
+    .rsvp-choice, .rsvp-choice:hover:not(:disabled), .rsvp-submit, .rsvp-submit:hover:not(:disabled) { background: ButtonFace; color: ButtonText; border-color: ButtonText; }
+    .rsvp-choice[aria-pressed="true"], .rsvp-choice[aria-pressed="true"]:hover:not(:disabled) { background: ButtonFace; color: ButtonText; outline: 2px solid Highlight; }
+    .rsvp-choice > .gold-illustration, .rsvp-choice[aria-pressed="true"] .gold-illustration { color: ButtonText; }
+    .rsvp-panel button:focus-visible, .rsvp-panel input:focus-visible { outline: 3px dashed Highlight; }
+}
+
+@media print {
+    .original-rsvp-screen { display: none; }
+}

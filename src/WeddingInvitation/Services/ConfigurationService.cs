@@ -28,8 +28,7 @@ public sealed class ConfigurationService(HttpClient http) : IConfigurationServic
 			throw new InvalidOperationException("Please check the wedding dates and RSVP settings in config.json.");
 		foreach (var url in new[] { value.InvitationImage, value.SaveTheDateImage, value.MusicUrl })
 			ValidateUrl(url, allowRelative: true);
-		foreach (var url in new[] { value.ApiEndpoint, value.Wedding.MapUrl, value.Rsvp.ContactUrl,
-			value.Calendar.GoogleUrl, value.Calendar.OutlookUrl })
+		foreach (var url in new[] { value.ApiEndpoint, value.Wedding.MapUrl, value.Rsvp.ContactUrl })
 			ValidateUrl(url, allowRelative: false);
 		configuration = value;
 		return value;

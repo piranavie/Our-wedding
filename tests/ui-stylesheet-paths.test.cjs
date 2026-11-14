@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const webRoot = path.join(__dirname, '../src/WeddingInvitation/wwwroot');
 const html = fs.readFileSync(path.join(webRoot, 'index.html'), 'utf8');
-const expected = ['css/app.css', 'css/original.css', 'css/original-blazor.css'];
+const expected = ['css/app.css', 'css/original.css', 'css/original-blazor.css', 'css/rsvp.css'];
 const links = [...html.matchAll(/<link\b[^>]*>/gi)]
     .filter(match => /\brel="stylesheet"/i.test(match[0]))
     .map(match => /\bhref="([^"]+)"/i.exec(match[0])?.[1]);

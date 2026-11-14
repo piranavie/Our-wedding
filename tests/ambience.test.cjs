@@ -22,7 +22,7 @@ test('intro, programme, details and RSVP share a single fixed background', () =>
     assert.match(rule(originalCss, '.backdrop'), /position:\s*fixed/);
     assert.match(rule(css, '.programme-screen'), /background:\s*transparent/);
     assert.match(rule(css, '.details-screen'), /background:\s*transparent/);
-    assert.match(rule(css, '.original-rsvp-screen'), /background:\s*transparent/);
+    assert.match(rule(read('wwwroot/css/rsvp.css'), '.original-rsvp-screen'), /background:\s*transparent/);
 });
 
 test('petal shower uses independent parameters and cannot intercept input', () => {
@@ -51,6 +51,10 @@ test('reduced motion and printing suppress the shower', () => {
 
 test('opening page omits the family heading and keeps the opening action', () => {
     assert.doesNotMatch(page, /class="topline"|Together with our families/);
+    assert.doesNotMatch(originalCss, /\.topline\b|\.rsvp-ornament\b|--gold-deep/);
+    const base = read('wwwroot/css/app.css');
+    assert.doesNotMatch(base, /\.paper-card\b|\.envelope\b|(?:^|\n)(?:details|summary)\s*\{/);
+    assert.doesNotMatch(base + css, /--paper:|--shadow:/);
     assert.ok(page.indexOf('<OriginalEnvelope ') < page.indexOf('@if (_cardsVisible)'));
     assert.match(page, /OnOpen="OpenAsync"/);
 });

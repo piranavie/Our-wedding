@@ -10,19 +10,6 @@ public sealed class CalendarService
 	private static string EventLocation(AppConfiguration config) => $"{config.Wedding.VenueName}, {config.Wedding.Address}";
 	private static string Utc(DateTimeOffset value) => value.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
 	private static string Escape(string text) => text.Replace("\\", "\\\\").Replace("\r", "").Replace("\n", "\\n").Replace(";", "\\;").Replace(",", "\\,");
-	private static string Query(string endpoint, params (string Key, string Value)[] values) => endpoint +
-		(endpoint.Contains('?') ? "&" : "?") + string.Join("&", values.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}"));
-
-	public string GoogleUrl(AppConfiguration config) => Query(config.Calendar.GoogleUrl,
-		("action", "TEMPLATE"), ("text", EventTitle(config)),
-		("dates", $"{Utc(config.Wedding.Start)}/{Utc(config.Wedding.End)}"),
-		("details", config.BlessingText), ("location", EventLocation(config)));
-
-	public string OutlookUrl(AppConfiguration config) => Query(config.Calendar.OutlookUrl,
-		("path", "/calendar/action/compose"), ("rru", "addevent"),
-		("subject", EventTitle(config)),
-		("startdt", config.Wedding.Start.UtcDateTime.ToString("O")), ("enddt", config.Wedding.End.UtcDateTime.ToString("O")),
-		("body", config.BlessingText), ("location", EventLocation(config)));
 
 	public string CreateIcs(AppConfiguration config)
 	{

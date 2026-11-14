@@ -3,14 +3,12 @@
 :root {
     color-scheme: dark;
     --ivory: #18080c;
-    --paper: linear-gradient(155deg, #411922ee, #240d16f5);
     --maroon: #f8dfaf;
     --maroon-dark: #ffe6b6;
     --gold: #e4c48a;
     --ink: #f3dec5;
     --muted: #e8cbaa;
     --line: #d7af6b88;
-    --shadow: 0 25px 90px #080204aa;
     --card-h: min(calc(92vw * 1.5), max(360px, calc(100svh - 190px)), 900px);
     font-family: 'Cormorant Garamond', Georgia, serif;
     background: #18080c;
@@ -140,25 +138,9 @@ input.invalid, select.invalid { border-color: #db5965; }
 .programme-screen .event[data-in-view="false"] { opacity: 0; transform: translateY(18px); }
 .programme-screen .event[data-in-view="false"]:focus-within { opacity: 1; transform: none; }
 .programme-screen.visible .event[data-in-view="true"] { animation-delay: calc(.06s + min(var(--i, 0), 4) * 70ms); }
-.original-rsvp-screen {
-    min-height: 100dvh;
-    padding: 4rem 1rem 2rem;
-    text-align: center;
-    background: transparent;
-    animation: reveal .55s var(--ease-out) both;
-}
-.original-rsvp-screen .rsvp-section {
-    width: min(100%, 620px);
-    margin: 0 auto 1rem;
-    text-align: left;
-    border-radius: 20px;
-    background: repeating-linear-gradient(0deg, #ffffff02 0 1px, transparent 1px 4px), linear-gradient(155deg, #411922ee, #240d16f5);
-}
 input, select { transition: border-color .2s, box-shadow .2s; }
 input:focus, select:focus { box-shadow: 0 0 0 3px #e4c48a33; }
 .success-message, .error-message { animation: rise .3s var(--ease-out); }
-.original-rsvp-screen h2 { font-size: clamp(36px, 7vw, 51px); }
-.original-rsvp-screen .rsvp-ornament { margin: 0 auto 12px; }
 .countdown { display: block; text-align: center; }
 .countdown .eyebrow { font-size: 11px; letter-spacing: .24em; color: #e5c58f; }
 .countdown-units { gap: clamp(6px, 2vw, 12px); }
@@ -220,28 +202,34 @@ body:has(.invitation-viewer[open]) { overflow: hidden; }
 .venue-details .quiet { max-width: 34ch; line-height: 1.5; }
 .details-navigation { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; max-width: 1000px; margin: 1.5rem auto 0; padding-bottom: env(safe-area-inset-bottom); }
 
-/* Original gold line illustrations; animation ends instead of looping while guests read. */
+/* Draw once, then keep the gold illustrations gently moving. */
 .gold-illustration { display: block; width: 100%; max-width: 240px; height: auto; color: #e4c48a; overflow: visible; }
 .art-halo { fill: #e4c48a05; stroke: #e4c48a20; }
 .art-gold { fill: #c59a5340; }
 .art-trace { stroke-dasharray: 700; stroke-dashoffset: 0; animation: gold-draw 1.8s var(--ease-out) backwards; }
-.art-sway { transform-origin: 120px 35px; animation: gold-sway 3.5s ease-in-out; }
-.art-glint { animation: gold-glint 1.8s ease-in-out 2; }
-.art-flame { transform-origin: 120px 78px; animation: gold-flame 1.7s ease-in-out 2; }
-.art-steam { animation: gold-steam 2s ease-in-out 2; }
+.art-sway { transform-origin: 120px 35px; animation: gold-sway 3.5s ease-in-out infinite; }
+.art-sad-face { transform-origin: 120px 91px; animation: sad-tilt 2.8s ease-in-out infinite; }
+.art-tear { animation: tear-fall 2.8s ease-in-out infinite; }
+.art-lamp .art-halo { transform-origin: 120px 91px; animation: lamp-glow 2.4s ease-in-out infinite; }
+.art-glint { animation: gold-glint 1.8s ease-in-out infinite; }
+.art-flame { transform-origin: 120px 78px; animation: gold-flame 1.7s ease-in-out infinite; }
+.art-steam { animation: gold-steam 2s ease-in-out infinite; }
 .gold-illustration[data-in-view="false"] * { animation: none; }
-.art-dancer-left { transform-origin: 83px 146px; animation: dance-left 2s ease-in-out 2; }
-.art-dancer-right { transform-origin: 156px 146px; animation: dance-right 2s ease-in-out 2; }
-.art-dress { transform-origin: 153px 88px; animation: dress-swish 2s ease-in-out 2; }
-.art-music { animation: music-float 2s ease-in-out 2; }
-.art-photo-glint { animation: gold-glint 2s ease-in-out 2; }
+.art-dancer-left { transform-origin: 83px 146px; animation: dance-left 2s ease-in-out infinite; }
+.art-dancer-right { transform-origin: 156px 146px; animation: dance-right 2s ease-in-out infinite; }
+.art-dress { transform-origin: 153px 88px; animation: dress-swish 2s ease-in-out infinite; }
+.art-music { animation: music-float 2s ease-in-out infinite; }
+.art-photo-glint { animation: gold-glint 2s ease-in-out infinite; }
 .programme-hero > .gold-illustration { max-width: 220px; margin: 0 auto .5rem; }
 .venue-details > .gold-illustration { max-width: 290px; margin: 0 auto .5rem; }
 .event-media .gold-illustration { max-width: 200px; padding: .5rem; }
 @keyframes gold-draw { from { stroke-dashoffset: 700; opacity: .2; } to { stroke-dashoffset: 0; opacity: 1; } }
 @keyframes gold-sway { 0%, 100% { transform: rotate(0); } 35% { transform: rotate(2deg); } 70% { transform: rotate(-1deg); } }
 @keyframes gold-glint { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
-@keyframes gold-flame { 0%, 100% { transform: scale(1); } 50% { transform: scale(.92, 1.04); } }
+@keyframes gold-flame { 0%, 100% { transform: scale(1) rotate(-3deg); } 30% { transform: scale(.85, 1.15) rotate(4deg); } 65% { transform: scale(1.08, .92) rotate(-2deg); } }
+@keyframes sad-tilt { 0%, 100% { transform: translateY(0) rotate(-7deg); } 50% { transform: translateY(5px) rotate(7deg); } }
+@keyframes tear-fall { 0%, 15% { opacity: 0; transform: translateY(-5px); } 30% { opacity: 1; } 75% { opacity: 1; transform: translateY(16px); } 90%, 100% { opacity: 0; transform: translateY(24px); } }
+@keyframes lamp-glow { 0%, 100% { fill: #e4c48a08; transform: scale(.96); } 50% { fill: #e4c48a24; transform: scale(1.04); } }
 @keyframes gold-steam { 0%, 100% { opacity: .7; transform: translateY(0); } 50% { opacity: .3; transform: translateY(-3px); } }
 @keyframes dance-left { 0%, 100% { transform: none; } 25% { transform: translateY(-3px) rotate(-5deg); } 75% { transform: translateX(3px) rotate(4deg); } }
 @keyframes dance-right { 0%, 100% { transform: none; } 25% { transform: translateX(-2px) rotate(5deg); } 75% { transform: translateY(-3px) rotate(-4deg); } }

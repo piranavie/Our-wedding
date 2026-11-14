@@ -18,10 +18,6 @@ void Check(bool condition, string name)
 Check(config.Wedding.Start.UtcDateTime == new DateTime(2027, 8, 28, 9, 0, 0, DateTimeKind.Utc), "UK wedding instant");
 Check(config.Rsvp.ClosesAt.UtcDateTime == new DateTime(2027, 8, 8, 23, 0, 0, DateTimeKind.Utc), "End-of-August-8 UK cutoff");
 Check(config.ApiEndpoint == "" || config.ApiEndpoint.StartsWith("https://"), "API config is blank or HTTPS");
-var google = Uri.UnescapeDataString(calendar.GoogleUrl(config));
-Check(google.Contains("20270828T090000Z/20270828T170000Z"), "Google Calendar uses UTC dates");
-var outlook = Uri.UnescapeDataString(calendar.OutlookUrl(config));
-Check(outlook.Contains("2027-08-28T09:00:00"), "Outlook uses UTC start");
 var ics = calendar.CreateIcs(config);
 Check(ics.Contains("DTSTART:20270828T090000Z\r\n"), "ICS start");
 Check(ics.Contains("DTEND:20270828T170000Z\r\n"), "ICS end");
@@ -35,14 +31,6 @@ config.CoupleNames = "Arun & Meena";
 config.Wedding.Title = "Thaali; Wedding";
 config.Wedding.VenueName = "Hall, East";
 config.Wedding.Address = "1 Wedding Road";
-var expectedTitle = "Arun & Meena · Thaali; Wedding";
-var expectedLocation = "Hall, East, 1 Wedding Road";
-google = calendar.GoogleUrl(config);
-outlook = calendar.OutlookUrl(config);
-Check(google.Contains("text=" + Uri.EscapeDataString(expectedTitle)), "Google title encoding");
-Check(outlook.Contains("subject=" + Uri.EscapeDataString(expectedTitle)), "Outlook title encoding");
-Check(google.Contains("location=" + Uri.EscapeDataString(expectedLocation)) &&
-	outlook.Contains("location=" + Uri.EscapeDataString(expectedLocation)), "Calendar providers share location formatting");
 ics = calendar.CreateIcs(config).Replace("\r\n ", "");
 Check(ics.Contains("SUMMARY:Arun & Meena · Thaali\\; Wedding\r\n"), "ICS shared title remains escaped");
 Check(ics.Contains("LOCATION:Hall\\, East\\, 1 Wedding Road\r\n"), "ICS shared location remains escaped");
@@ -84,6 +72,34 @@ foreach (var scenario in configurationCases)
 	catch (InvalidOperationException) { accepted = false; }
 	Check(accepted == scenario["valid"]!.GetValue<bool>(), "Shared configuration: " + scenario["name"]!.GetValue<string>());
 }
+var previewUri = new Uri("http://localhost:5080/?rsvpPreview=1");
+Check(RsvpPreviewSession.TryCreate("Production", previewUri) is null, "Preview disabled in Production");
+Check(RsvpPreviewSession.TryCreate("Staging", previewUri) is null, "Preview disabled in Staging");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("https://example.com/?rsvpPreview=1")) is null, "Preview disabled outside loopback");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("http://localhost.example.com/?rsvpPreview=1")) is null, "Preview rejects lookalike hosts");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("http://localhost:5080/")) is null, "Preview requires explicit opt-in");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("http://localhost:5080/?rsvpPreview=0")) is null, "Preview rejects disabled flag");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("file:///preview?rsvpPreview=1")) is null, "Preview requires HTTP or HTTPS");
+var preview = RsvpPreviewSession.TryCreate("Development", previewUri);
+#if DEBUG
+Check(preview is not null, "Debug loopback Development preview enabled");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("http://127.0.0.1:5080/?rsvpPreview=1")) is not null, "IPv4 loopback preview");
+Check(RsvpPreviewSession.TryCreate("Development", new Uri("http://[::1]:5080/?rsvpPreview=1")) is not null, "IPv6 loopback preview");
+var initialPreview = preview!.Load();
+Check(initialPreview.Household!.Status == "Pending" && initialPreview.Household.FamilyName == "Preview Household", "Fictional pending household");
+Check(initialPreview.Household.InvitationId == "", "Preview has no private invitation ID");
+Check(initialPreview.ClosesAt > DateTimeOffset.UtcNow && !initialPreview.Closed, "Preview deadline is open");
+initialPreview.Household.FamilyName = "Unsaved edit";
+Check(preview.Load().Household!.FamilyName == "Preview Household", "Preview load returns independent snapshot");
+var acceptedPreview = preview.Save("Test Family", "Accepted", 3);
+Check(acceptedPreview.Household!.Status == "Accepted" && acceptedPreview.Household.AttendingCount == 3, "Preview simulates acceptance");
+Check(preview.Load().Household!.FamilyName == "Test Family", "Preview reload retains simulated save");
+var declinedPreview = preview.Save("Test Family", "Declined", 3);
+Check(declinedPreview.Household!.Status == "Declined" && declinedPreview.Household.AttendingCount == 0, "Preview decline normalizes count");
+Check(RsvpPreviewSession.TryCreate("Development", previewUri)!.Load().Household!.Status == "Pending", "New preview session resets data");
+#else
+Check(preview is null, "Release builds never enable preview even in Development on loopback");
+#endif
 Console.WriteLine($"{checks} C# checks passed.");
 
 sealed class ConfigurationHandler(string json) : HttpMessageHandler
