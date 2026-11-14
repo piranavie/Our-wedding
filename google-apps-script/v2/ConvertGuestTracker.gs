@@ -11,11 +11,8 @@ function inspectGuestTrackerConversion() {
   const workbook = SpreadsheetApp.openById(id);
   const sheet = workbook.getSheets().find(tab => tab.getSheetId() === Number(gid));
   if (!sheet) throw new Error('Source tab not found.');
-	[WEDDING_SCHEMA.guests, WEDDING_SCHEMA.dashboard, WEDDING_SCHEMA.audit, WEDDING_SCHEMA.technical].forEach(name => {
-	const existing = workbook.getSheetByName(name);
-	if (existing && existing.getSheetId() !== sheet.getSheetId())
-	  throw new Error('Existing tab conflicts with required name: ' + name + '. Nothing was changed.');
-  });
+  if (workbook.getSheets().length !== 1)
+	throw new Error('Extra tabs conflict with the two-tab layout. Move other tabs to a separate workbook, or import into a new workbook instead. Nothing was changed.');
   if (sheet.getProtections(SpreadsheetApp.ProtectionType.SHEET).length || sheet.getProtections(SpreadsheetApp.ProtectionType.RANGE).length)
 	throw new Error('Source tab contains protections. Review them before conversion; nothing was changed.');
   const range = sheet.getDataRange();
@@ -42,7 +39,7 @@ function inspectGuestTrackerConversion() {
 function previewGuestTrackerConversion() {
   const inspection = inspectGuestTrackerConversion();
   console.log(JSON.stringify(inspection.result.summary));
-  console.log('Preview only. The selected tab will be backed up, renamed Guest List and converted, retaining its gid.');
+	console.log('Preview only. A separate backup spreadsheet will be created; the selected tab becomes Guest List and keeps its gid.');
   return inspection.result.summary;
 }
 
@@ -52,11 +49,11 @@ function convertExistingGuestTracker() {
   try {
 	const { workbook, sheet, settings, result, snapshot } = inspectGuestTrackerConversion();
 	const properties = PropertiesService.getScriptProperties();
-	const backup = sheet.copyTo(workbook);
+	const backupWorkbook = verifiedWorkbookBackup(workbook);
+	const backup = backupWorkbook.getSheets()[0];
 	const record = { state: 'backup-created', sourceId: workbook.getId(), sourceSheetId: sheet.getSheetId(),
-	  originalName: sheet.getName(), backupSheetId: backup.getSheetId(), createdAt: new Date().toISOString() };
+	  originalName: sheet.getName(), backupSpreadsheetId: backupWorkbook.getId(), backupSheetId: backup.getSheetId(), createdAt: new Date().toISOString() };
 	properties.setProperty('TRACKER_CONVERSION', JSON.stringify(record));
-	backup.setName('Guest backup ' + backup.getSheetId());
 	SpreadsheetApp.flush();
 	const fingerprint = tab => {
 	  const range = tab.getDataRange();
@@ -79,19 +76,16 @@ function convertExistingGuestTracker() {
 	sheet.showColumns(1, sheet.getMaxColumns());
 	sheet.setName(WEDDING_SCHEMA.guests);
 	configureGuestSheet(sheet, settings);
-	const audit = workbook.insertSheet(WEDDING_SCHEMA.audit);
-	styleDataSheet(audit, WEDDING_SCHEMA.auditHeaders);
-	createTechnicalSheet(workbook);
-	initializeHouseholds(workbook, result.rows);
 	const dashboard = workbook.insertSheet(WEDDING_SCHEMA.dashboard);
 	createDashboard(dashboard);
+	initializeHouseholds(workbook, result.rows);
 	SpreadsheetApp.flush();
 	record.state = 'completed';
 	properties.setProperty('TRACKER_CONVERSION', JSON.stringify(record));
 	properties.setProperty('SPREADSHEET_ID', workbook.getId());
 	console.log(JSON.stringify(result.summary));
 	console.log('Converted existing tab: ' + workbook.getUrl() + '#gid=' + sheet.getSheetId());
-	console.log('Backup retained: ' + backup.getName() + '. Complete blank counts and review phones before prepareInvitationLinks(). Nothing sent.');
+	console.log('Separate backup: ' + backupWorkbook.getUrl() + '. Complete blank counts before prepareInvitationLinks(). Nothing sent.');
 	return workbook.getUrl() + '#gid=' + sheet.getSheetId();
   } finally { lock.releaseLock(); }
 }

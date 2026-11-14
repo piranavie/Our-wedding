@@ -2,7 +2,7 @@
  * Invitation IDs are private bearer credentials. No API lists households or sends messages.
  */
 const WEDDING_SCHEMA = Object.freeze({
-  dashboard: 'OUR WEDDING | RSVP DASHBOARD',
+	dashboard: 'Dashboard',
   guests: 'Guest List',
   audit: 'RSVP',
 	technical: 'RSVP Technical',
@@ -180,8 +180,8 @@ class SheetRepository {
   constructor(workbook) {
 	this.workbook = workbook;
 	this.guests = this.checkedSheet(WEDDING_SCHEMA.guests, WEDDING_SCHEMA.guestHeaders);
-	this.audit = this.checkedSheet(WEDDING_SCHEMA.audit, WEDDING_SCHEMA.auditHeaders);
-	this.technical = this.checkedSheet(WEDDING_SCHEMA.technical, WEDDING_SCHEMA.technicalHeaders);
+	if (workbook.getSheets().length !== 2 || !workbook.getSheetByName(WEDDING_SCHEMA.dashboard))
+	  throw new Error('Use only Dashboard and Guest List. For an existing v2 workbook, run simplifyWeddingSpreadsheet() first; do not delete storage tabs manually.');
   }
 
   checkedSheet(name, headers) {
@@ -203,28 +203,27 @@ class SheetRepository {
 	return record.values[G.url] ? record : null;
   }
 
-	technicalRecord(id) {
-	if (!id || this.technical.getLastRow() < 2) return null;
-	const matches = this.technical.getRange(2, 1, this.technical.getLastRow() - 1, 1).createTextFinder(id).matchEntireCell(true).findAll();
-	if (matches.length > 1) throw new Error('Duplicate technical Invite ID.');
-	if (!matches.length) return null;
-	const number = matches[0].getRow();
-	const values = JSON.parse(this.technical.getRange(number, 2).getValue());
-	if (!Array.isArray(values) || values.length !== WEDDING_SCHEMA.recordHeaders.length || values[G.id] !== id) throw new Error('Invalid technical household record.');
-	return { number, values };
+  storedRecord(number, id) {
+	const text = this.guests.getRange(number, 4).getNote();
+	if (!text) return null;
+	const stored = JSON.parse(text);
+	if (!stored || !Array.isArray(stored.values) || stored.values.length !== WEDDING_SCHEMA.recordHeaders.length || stored.values[G.id] !== id ||
+		!Array.isArray(stored.requests) || stored.requests.some(request => !Array.isArray(request) || request.length !== 2 || !isHexId(request[0]) || !/^[a-f0-9]{64}$/.test(request[1])))
+	  throw new Error('Invalid Invite ID note. Restore the complete Guest List row from backup; do not edit notes or IDs.');
+	return stored;
   }
 
   read(number) {
 	const visible = this.guests.getRange(number, 1, 1, WEDDING_SCHEMA.guestHeaders.length).getValues()[0];
 	const values = internalHousehold(visible);
-	const stored = this.technicalRecord(values[G.id]);
+	const stored = this.storedRecord(number, values[G.id]);
 	if (stored) {
 	  [G.contact, G.rsvpDate, G.updated, G.members, G.phone, G.whatsapp, G.requestId, G.requestHash].forEach(field => { values[field] = stored.values[field]; });
 	  if (stored.values[G.requestId]) {
 		[G.family, G.status, G.count].forEach(field => { values[field] = stored.values[field]; });
 		if (visible[2] !== values[G.family] || visible[6] !== values[G.status] || visible[8] !== values[G.count]) this.project({ number, values });
 	  }
-	} else if (values[G.id]) throw new Error('Missing technical household record. Restore it before using this invitation.');
+	} else if (values[G.id]) throw new Error('Missing Invite ID note. Restore it before using this invitation.');
 	return { number, values };
   }
 
@@ -238,9 +237,10 @@ class SheetRepository {
   }
 
   store(record) {
-	const existing = this.technicalRecord(record.values[G.id]);
-	const number = existing ? existing.number : this.technical.getLastRow() + 1;
-	this.technical.getRange(number, 1, 1, 2).setValues([[record.values[G.id], JSON.stringify(record.values)]]);
+	const existing = this.storedRecord(record.number, record.values[G.id]);
+	const requests = existing ? existing.requests : [];
+	addStoredRequest(requests, record.values[G.requestId], record.values[G.requestHash]);
+	this.guests.getRange(record.number, 4).setNote(householdNote(record.values, requests));
 	SpreadsheetApp.flush();
   }
 
@@ -250,19 +250,35 @@ class SheetRepository {
   }
 
   findAudit(requestId) {
-	const lastRow = this.audit.getLastRow();
+	const lastRow = this.guests.getLastRow();
 	if (lastRow < 2) return null;
-	const found = this.audit.getRange(2, 6, lastRow - 1, 1).createTextFinder(requestId).matchEntireCell(true).findNext();
-	return found ? this.audit.getRange(found.getRow(), 1, 1, WEDDING_SCHEMA.auditHeaders.length).getValues()[0] : null;
+	const ids = this.guests.getRange(2, 4, lastRow - 1, 1).getValues();
+	for (let index = 0; index < ids.length; index++) {
+	  const stored = this.storedRecord(index + 2, ids[index][0]);
+	  const request = stored && stored.requests.find(value => value[0] === requestId);
+	  if (request) return { 6: stored.values[G.id], 9: request[1] };
+	}
+	return null;
   }
 
   appendAudit(record) {
-	const row = record.values;
-	this.audit.appendRow([isoText(row[G.updated]), row[G.family], row[G.phone],
-	  row[G.status] === 'Accepted' ? 'Yes' : 'No', row[G.count], row[G.requestId], row[G.id],
-	  isoText(row[G.updated]), row[G.members], row[G.requestHash]]);
-	SpreadsheetApp.flush();
+	// The response and its retry fingerprint are committed together in one note.
+	if (!this.findAudit(record.values[G.requestId])) this.store(record);
   }
+}
+
+function addStoredRequest(requests, id, hash) {
+  if (!id) return;
+  if (!isHexId(id) || !/^[a-f0-9]{64}$/.test(hash)) throw new Error('Invalid stored request fingerprint.');
+  const existing = requests.find(request => request[0] === id);
+  if (existing && existing[1] !== hash) throw new Error('Conflicting stored request fingerprint.');
+  if (!existing) requests.push([id, hash]);
+}
+
+function householdNote(values, requests) {
+  const text = JSON.stringify({ values, requests });
+  if (text.length > 45000) throw new Error('Invite ID note is full. No response was saved. Contact the organizer to archive this household safely.');
+  return text;
 }
 
 class InvitationApplication {
@@ -435,16 +451,14 @@ function createDashboard(sheet) {
 function setupNewWeddingSpreadsheet() {
   const properties = PropertiesService.getScriptProperties();
   if (properties.getProperty('SPREADSHEET_ID')) throw new Error('A v2 spreadsheet is already configured. Setup refuses to overwrite or recreate it.');
+	if (properties.getProperty('TRACKER_CONVERSION')) throw new Error('Conversion already recorded. Inspect the existing workbook and backup; do not run new setup.');
   const settings = syncConfigurationFromWebsite();
   const workbook = SpreadsheetApp.create(settings.coupleNames + ' | Wedding RSVP');
   workbook.setSpreadsheetTimeZone('Europe/London');
   workbook.setSpreadsheetLocale('en_GB');
   const dashboard = workbook.getSheets()[0].setName(WEDDING_SCHEMA.dashboard);
   const guests = workbook.insertSheet(WEDDING_SCHEMA.guests);
-  const audit = workbook.insertSheet(WEDDING_SCHEMA.audit);
 	configureGuestSheet(guests, settings);
-  styleDataSheet(audit, WEDDING_SCHEMA.auditHeaders);
-	createTechnicalSheet(workbook);
   createDashboard(dashboard);
   properties.setProperty('SPREADSHEET_ID', workbook.getId());
   console.log('New spreadsheet created: ' + workbook.getUrl());
@@ -466,11 +480,90 @@ function configureGuestSheet(sheet, settings) {
 	SpreadsheetApp.newDataValidation().requireNumberBetween(column === 8 ? 1 : 0, settings.maxAttending).setAllowInvalid(false).build()));
 }
 
-function createTechnicalSheet(workbook) {
-  const sheet = workbook.insertSheet(WEDDING_SCHEMA.technical);
-  styleDataSheet(sheet, WEDDING_SCHEMA.technicalHeaders);
-  sheet.hideSheet();
-  return sheet;
+function verifiedWorkbookBackup(workbook) {
+  const backup = workbook.copy(workbook.getName() + ' | Backup ' + new Date().toISOString());
+  const snapshot = book => JSON.stringify(book.getSheets().map(sheet => {
+	const range = sheet.getDataRange();
+	return { values: range.getValues(), formulas: range.getFormulas(), notes: range.getNotes() };
+  }));
+  SpreadsheetApp.flush();
+  if (snapshot(workbook) !== snapshot(backup)) throw new Error('Backup verification failed. Original workbook was not changed.');
+  return backup;
+}
+
+function simplifyWeddingSpreadsheet() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+	const properties = PropertiesService.getScriptProperties();
+	const previous = properties.getProperty('TWO_TAB_MIGRATION');
+	if (previous && JSON.parse(previous).state !== 'completed')
+	  throw new Error('An unfinished two-tab migration exists. Review TWO_TAB_MIGRATION and its backup; do not clear properties or delete tabs.');
+	const conversion = JSON.parse(properties.getProperty('TRACKER_CONVERSION') || 'null');
+	if (conversion && conversion.state !== 'completed') throw new Error('Resolve the unfinished tracker conversion before simplifying.');
+	const workbook = openWeddingWorkbook();
+	const dashboard = workbook.getSheetByName(WEDDING_SCHEMA.dashboard) || workbook.getSheetByName('OUR WEDDING | RSVP DASHBOARD');
+	const legacyBackup = conversion && !conversion.backupSpreadsheetId
+	  ? workbook.getSheets().find(sheet => sheet.getSheetId() === conversion.backupSheetId) : null;
+	const obsolete = [workbook.getSheetByName(WEDDING_SCHEMA.audit), workbook.getSheetByName(WEDDING_SCHEMA.technical), legacyBackup].filter(Boolean);
+	const guests = SheetRepository.prototype.checkedSheet.call({ workbook }, WEDDING_SCHEMA.guests, WEDDING_SCHEMA.guestHeaders);
+	if (!dashboard || workbook.getSheets().some(sheet => sheet !== guests && sheet !== dashboard && !obsolete.includes(sheet)))
+	  throw new Error('Keep only the wedding system tabs before migrating. Move unrelated tabs to another workbook yourself; nothing was changed.');
+	if (!obsolete.length) {
+	  if (dashboard.getName() !== WEDDING_SCHEMA.dashboard) dashboard.setName(WEDDING_SCHEMA.dashboard);
+	  new SheetRepository(workbook);
+	  return workbook.getUrl();
+	}
+	const technical = SheetRepository.prototype.checkedSheet.call({ workbook }, WEDDING_SCHEMA.technical, WEDDING_SCHEMA.technicalHeaders);
+	const audit = SheetRepository.prototype.checkedSheet.call({ workbook }, WEDDING_SCHEMA.audit, WEDDING_SCHEMA.auditHeaders);
+	const records = new Map();
+	technical.getDataRange().getValues().slice(1).forEach(row => {
+	  if (!row[0] && !row[1]) return;
+	  const values = JSON.parse(row[1]);
+	  if (!isHexId(row[0]) || records.has(row[0]) || !Array.isArray(values) || values.length !== WEDDING_SCHEMA.recordHeaders.length || values[G.id] !== row[0])
+		throw new Error('Invalid or duplicate technical record. Nothing was changed.');
+	  records.set(row[0], { values, requests: [] });
+	});
+	const requestOwners = new Map();
+	const addRequest = (id, hash, owner) => {
+	  if (!id) return;
+	  if (requestOwners.has(id) && requestOwners.get(id) !== owner) throw new Error('Request ID belongs to multiple households. Nothing was changed.');
+	  if (!records.has(owner)) throw new Error('Orphan RSVP history found. Nothing was changed.');
+	  requestOwners.set(id, owner);
+	  addStoredRequest(records.get(owner).requests, id, hash);
+	};
+	audit.getDataRange().getValues().slice(1).forEach(row => addRequest(row[5], row[9], row[6]));
+	records.forEach((stored, id) => addRequest(stored.values[G.requestId], stored.values[G.requestHash], id));
+	const ids = new Set();
+	const notes = guests.getDataRange().getValues().slice(1).map(row => {
+	  const id = row[3];
+	  if (!id) return [''];
+	  if (ids.has(id) || !records.has(id)) throw new Error('Duplicate Invite ID or missing technical record. Nothing was changed.');
+	  ids.add(id);
+	  const stored = records.get(id);
+	  return [householdNote(stored.values, stored.requests)];
+	});
+	if (ids.size !== records.size) throw new Error('Orphan technical records found. Nothing was changed.');
+	if (guests.getDataRange().getNotes().some(row => row[3])) throw new Error('Invite ID notes already exist. Review them before migration; nothing was changed.');
+	const backup = verifiedWorkbookBackup(workbook);
+	const state = { state: 'migrating', backupSpreadsheetId: backup.getId() };
+	properties.setProperty('TWO_TAB_MIGRATION', JSON.stringify(state));
+	console.log('Separate backup: ' + backup.getUrl());
+	if (notes.length) {
+	  const range = guests.getRange(2, 4, notes.length, 1);
+	  range.setNotes(notes);
+	  SpreadsheetApp.flush();
+	  if (JSON.stringify(range.getNotes()) !== JSON.stringify(notes)) throw new Error('Note verification failed. Old storage tabs and backup retained.');
+	}
+	obsolete.forEach(sheet => workbook.deleteSheet(sheet));
+	dashboard.setName(WEDDING_SCHEMA.dashboard);
+	const repository = new SheetRepository(workbook);
+	ids.forEach(id => repository.find(id));
+	state.state = 'completed';
+	properties.setProperty('TWO_TAB_MIGRATION', JSON.stringify(state));
+	console.log('Only Dashboard and Guest List remain. Existing links and replies were preserved.');
+	return workbook.getUrl();
+  } finally { lock.releaseLock(); }
 }
 
 function initializeHouseholds(workbook, rows) {

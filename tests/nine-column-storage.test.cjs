@@ -9,22 +9,32 @@ const clone = value => JSON.parse(JSON.stringify(value));
 const id = 'a'.repeat(32), other = 'b'.repeat(32);
 function fixture() {
     const context = vm.createContext({ console: { log() {} } });
-    vm.runInContext(source + '\nglobalThis.api = { SheetRepository, InvitationApplication, WEDDING_SCHEMA, G, prepareInvitationLinks };', context);
+    vm.runInContext(source + '\nglobalThis.api = { SheetRepository, InvitationApplication, WEDDING_SCHEMA, G, prepareInvitationLinks, simplifyWeddingSpreadsheet, setupNewWeddingSpreadsheet };', context);
     const { WEDDING_SCHEMA: schema, G } = context.api;
     const sheets = {};
-    const faults = { projection: false, technical: false, audit: false };
+    const faults = { projection: false, note: false };
     function sheet(name, headers) {
         const data = [clone(headers)];
-        const tab = { data, getLastRow: () => data.length, getLastColumn: () => Math.max(...data.map(row => row.length)),
-            appendRow(row) { if (faults.audit) { faults.audit = false; throw new Error('audit failed'); } data.push(clone(row)); },
+        const notes = [];
+        const tab = { data, notes, getName: () => name, getSheetId: () => name,
+            setName(value) { delete sheets[name]; name = value; sheets[name] = tab; return tab; },
+            getLastRow: () => data.length, getLastColumn: () => Math.max(...data.map(row => row.length)),
+            getDataRange() { return this.getRange(1, 1, data.length, this.getLastColumn()); },
             getRange(r, c, n = 1, w = 1) {
                 const range = {
                     getValues: () => Array.from({ length: n }, (_, i) => Array.from({ length: w }, (_, j) => data[r - 1 + i]?.[c - 1 + j] ?? '')),
                     getDisplayValues() { return this.getValues().map(row => row.map(String)); },
+                    getFormulas: () => Array.from({ length: n }, () => Array(w).fill('')),
+                    getNote: () => notes[r - 1]?.[c - 1] ?? '',
+                    getNotes: () => Array.from({ length: n }, (_, i) => Array.from({ length: w }, (_, j) => notes[r - 1 + i]?.[c - 1 + j] ?? '')),
+                    setNote(value) { return this.setNotes([[value]]); },
+                    setNotes(rows) {
+                        if (faults.note) { faults.note = false; throw new Error('note failed'); }
+                        rows.forEach((row, i) => { notes[r - 1 + i] ??= []; row.forEach((value, j) => notes[r - 1 + i][c - 1 + j] = value); }); return range;
+                    },
                     getValue: () => data[r - 1]?.[c - 1] ?? '',
                     setValue(value) { return this.setValues([[value]]); },
                     setValues(rows) {
-                        if (name === schema.technical && faults.technical) { faults.technical = false; throw new Error('technical failed'); }
                         if (name === schema.guests && faults.projection && c === 7) { faults.projection = false; throw new Error('projection failed'); }
                         rows.forEach((row, i) => { data[r - 1 + i] ??= []; row.forEach((v, j) => data[r - 1 + i][c - 1 + j] = clone(v)); }); return range;
                     },
@@ -37,12 +47,25 @@ function fixture() {
         };
         sheets[name] = tab; return tab;
     }
-    const guests = sheet(schema.guests, schema.guestHeaders), tech = sheet(schema.technical, schema.technicalHeaders), audit = sheet(schema.audit, schema.auditHeaders);
+    const guests = sheet(schema.guests, schema.guestHeaders);
+    sheet(schema.dashboard, ['Dashboard']);
     guests.data.push(['Bride', 'Relative', 'Example', id, 'Sent', 'https://example.test/#invite=' + id, 'Pending', 2, 0]);
     const record = Array(17).fill('');
     Object.assign(record, { [G.id]: id, [G.side]: 'Bride', [G.family]: 'Example', [G.expected]: 2, [G.status]: 'Pending', [G.count]: 0, [G.sent]: 'Sent', [G.updated]: '2027-01-01T00:00:00.000Z', [G.members]: '[]' });
-    tech.data.push([id, JSON.stringify(record)]);
-    const workbook = { getSheetByName: name => sheets[name] };
+    guests.getRange(2, 4).setNote(JSON.stringify({ values: record, requests: [] }));
+    const backups = [], deleted = [];
+    const workbook = { getSheetByName: name => sheets[name], getSheets: () => Object.values(sheets),
+        getId: () => 'working', getName: () => 'Wedding', getUrl: () => 'working-url',
+        deleteSheet(tab) { deleted.push(tab.getName()); delete sheets[tab.getName()]; },
+        copy() {
+            const snapshots = this.getSheets().map(tab => {
+                const range = tab.getDataRange();
+                const values = clone(range.getValues()), notes = clone(range.getNotes()), formulas = clone(range.getFormulas());
+                return { getDataRange: () => ({ getValues: () => values, getNotes: () => notes, getFormulas: () => formulas }) };
+            });
+            const backup = { getId: () => 'backup', getUrl: () => 'backup-url', getSheets: () => snapshots };
+            backups.push(backup); return backup;
+        } };
     context.SpreadsheetApp = { flush() {} };
     const repository = new context.api.SheetRepository(workbook);
     const settings = { closesAt: '2027-08-09T00:00:00Z', maxAttending: 30, maxMembers: 30, siteUrl: 'https://example.test/', coupleNames: 'Example', deadlineLabel: 'August 8', sharing: { whatsAppUrl: 'https://wa.me/', messageTemplate: '{family} {url}' } };
@@ -52,7 +75,10 @@ function fixture() {
     context.openWeddingWorkbook = () => workbook;
     context.LockService = { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) };
     context.Utilities = { getUuid: () => other };
-    return { context, app, request, repository, guests, tech, audit, faults, G, schema };
+    const props = new Map();
+    context.PropertiesService = { getScriptProperties: () => ({ getProperty: key => props.get(key), setProperty: (key, value) => props.set(key, value) }) };
+    const stored = () => JSON.parse(guests.getRange(2, 4).getNote());
+    return { context, app, request, repository, guests, faults, G, schema, stored, sheet, workbook, props, backups, deleted };
 }
 
 test('Guest List headers exactly match the nine requested columns', () => {
@@ -73,7 +99,7 @@ test('family-only requests preserve legacy names and allow a lower attending cou
     assert.equal(f.guests.data[1].length, 9);
     assert.equal(f.guests.data[1][4], 'Sent');
     f.app.save(request);
-    assert.equal(f.audit.data.length, 3);
+    assert.equal(f.stored().requests.length, 2);
 });
 
 test('minimal request retries repair a partial projection and support declining', () => {
@@ -91,7 +117,7 @@ test('minimal request retries repair a partial projection and support declining'
 test('old 17-column storage fails schema validation instead of misreading data', () => {
     const f = fixture();
     f.guests.data[0] = clone(f.schema.recordHeaders);
-    assert.throws(() => new f.context.api.SheetRepository({ getSheetByName: name => ({ 'Guest List': f.guests, 'RSVP': f.audit, 'RSVP Technical': f.tech })[name] }), /Unexpected schema/);
+    assert.throws(() => new f.context.api.SheetRepository(f.workbook), /Unexpected schema/);
 });
 
 test('decline updates RSVP only, and manual expected counts survive response repair', () => {
@@ -109,13 +135,16 @@ test('save stores contact/members privately and preserves manual delivery/expect
     const f = fixture(); f.app.save(f.request);
     assert.deepEqual(f.guests.data[1], ['Bride','Relative','Updated',id,'Sent','https://example.test/#invite=' + id,'Accepted',2,2]);
     assert.equal(f.guests.data[1].length, 9);
-    assert.equal(JSON.parse(f.tech.data[1][1])[f.G.contact], 'Contact');
+    assert.equal(f.stored().values[f.G.contact], 'Contact');
     assert.deepEqual(clone(f.app.lookup(id).household.members), ['One','Two']);
 });
 
-test('sorting visible rows does not detach technical data from an invitation', () => {
+test('sorting complete rows moves Invite ID notes with the invitation', () => {
     const f = fixture();
-    f.guests.data.splice(1, 0, ['Groom','Friend','Other',other,'Not sent','','Pending',1,0]);
+    f.guests.data.push(['Groom','Friend','Other','','Not sent','','Pending',1,0]);
+    f.context.api.prepareInvitationLinks();
+    [f.guests.data[1], f.guests.data[2]] = [f.guests.data[2], f.guests.data[1]];
+    [f.guests.notes[1], f.guests.notes[2]] = [f.guests.notes[2], f.guests.notes[1]];
     assert.equal(f.app.lookup(id).household.familyName, 'Example');
     f.app.save(f.request);
     assert.equal(f.guests.data[1][2], 'Other');
@@ -130,32 +159,32 @@ test('interrupted visible projection is repaired on retry without duplicate audi
     assert.equal(f.guests.data[1][6], 'Accepted');
     assert.equal(f.guests.data[1][4], 'Sent');
     f.app.save(f.request);
-    assert.equal(f.audit.data.length, 2);
+    assert.equal(f.stored().requests.length, 1);
 });
 
-test('technical failure leaves visible response unchanged and can retry', () => {
-    const f = fixture(); f.faults.technical = true;
-    assert.throws(() => f.app.save(f.request), /technical failed/);
+test('note failure leaves visible response unchanged and can retry', () => {
+    const f = fixture(); f.faults.note = true;
+    assert.throws(() => f.app.save(f.request), /note failed/);
     assert.equal(f.guests.data[1][2], 'Example');
     assert.equal(f.app.save(f.request).household.status, 'Accepted');
 });
 
-test('audit failure repairs on retry and stale edits still conflict', () => {
-    const f = fixture(); f.faults.audit = true;
-    assert.throws(() => f.app.save(f.request), /audit failed/);
+test('response and retry history commit together; stale edits still conflict', () => {
+    const f = fixture();
     f.app.save(f.request);
-    assert.equal(f.audit.data.length, 2);
+    assert.equal(f.stored().requests.length, 1);
     assert.throws(() => f.app.save({ ...f.request, requestId: 'd'.repeat(32) }), error => error.code === 'CONFLICT');
 });
 
-test('missing/duplicate technical records fail safely; unprepared URLs cannot look up', () => {
+test('missing/mismatched notes fail safely; unprepared URLs cannot look up', () => {
     const f = fixture(); f.guests.data[1][5] = '';
     assert.throws(() => f.app.lookup(id), error => error.code === 'NOT_FOUND');
     f.guests.data[1][5] = 'prepared';
-    f.tech.data.push(clone(f.tech.data[1]));
-    assert.throws(() => f.app.lookup(id), /Duplicate technical/);
-    f.tech.data.length = 1;
-    assert.throws(() => f.app.lookup(id), /Missing technical/);
+    const stored = f.stored(); stored.values[f.G.id] = other;
+    f.guests.getRange(2, 4).setNote(JSON.stringify(stored));
+    assert.throws(() => f.app.lookup(id), /Invalid Invite ID note/);
+    f.guests.getRange(2, 4).setNote('');
+    assert.throws(() => f.app.lookup(id), /Missing Invite ID note/);
 });
 
 test('link preparation preserves sent status and committed replies', () => {
@@ -167,7 +196,7 @@ test('link preparation preserves sent status and committed replies', () => {
     assert.equal(f.app.lookup(id).household.primaryContactName, 'Contact');
 });
 
-test('new manual rows prepare with hidden data and Not sent; invalid counts block preparation', () => {
+test('new manual rows prepare with notes and Not sent; invalid counts block preparation', () => {
     const f = fixture(); f.guests.data.push(['Groom','Friend','New','','','','Pending','',0]);
     assert.throws(() => f.context.api.prepareInvitationLinks(), /Count/);
     assert.equal(f.guests.data[2][3], '');
@@ -176,4 +205,80 @@ test('new manual rows prepare with hidden data and Not sent; invalid counts bloc
     assert.equal(f.guests.data[2][3], other);
     assert.equal(f.guests.data[2][4], 'Not sent');
     assert.equal(f.app.lookup(other).household.expectedFamilyCount, 1);
+});
+
+test('new setup creates exactly Dashboard and Guest List', () => {
+    const f = fixture();
+    f.workbook.getSheets().forEach(tab => f.workbook.deleteSheet(tab));
+    f.sheet('Sheet1', []);
+    f.workbook.insertSheet = name => f.sheet(name, []);
+    f.workbook.setSpreadsheetTimeZone = f.workbook.setSpreadsheetLocale = () => {};
+    f.context.SpreadsheetApp.create = () => f.workbook;
+    f.context.syncConfigurationFromWebsite = () => ({ coupleNames: 'Example' });
+    f.context.configureGuestSheet = tab => tab.getRange(1, 1).setValues([clone(f.schema.guestHeaders)]);
+    f.context.createDashboard = () => {};
+    assert.equal(f.context.api.setupNewWeddingSpreadsheet(), 'working-url');
+    assert.deepEqual(f.workbook.getSheets().map(tab => tab.getName()), ['Dashboard', 'Guest List']);
+    assert.equal(f.props.get('SPREADSHEET_ID'), 'working');
+});
+
+test('oversized note fails before changing response or discarding retry history', () => {
+    const f = fixture();
+    const stored = f.stored();
+    stored.requests = Array.from({ length: 450 }, (_, index) => [index.toString(16).padStart(32, '0'), 'f'.repeat(64)]);
+    const original = JSON.stringify(stored);
+    f.guests.getRange(2, 4).setNote(original);
+    assert.throws(() => f.app.save(f.request), /note is full/);
+    assert.equal(f.guests.getRange(2, 4).getNote(), original);
+    assert.equal(f.guests.data[1][6], 'Pending');
+});
+
+function legacyFixture() {
+    const f = fixture();
+    f.app.save(f.request);
+    const saved = f.stored();
+    f.guests.getRange(2, 4).setNote('');
+    f.workbook.getSheetByName('Dashboard').setName('OUR WEDDING | RSVP DASHBOARD');
+    f.sheet(f.schema.technical, f.schema.technicalHeaders).data.push([id, JSON.stringify(saved.values)]);
+    f.sheet(f.schema.audit, f.schema.auditHeaders).data.push(['', 'Updated', '', 'Yes', 2, f.request.requestId, id, '', '', saved.requests[0][1]]);
+    return f;
+}
+
+test('migration preserves credentials, replies and retry hashes in exactly two tabs', () => {
+    const f = legacyFixture();
+    f.context.api.simplifyWeddingSpreadsheet();
+    assert.equal(f.backups.length, 1);
+    assert.equal(f.backups[0].getSheets().length, 4);
+    assert.deepEqual(f.workbook.getSheets().map(tab => tab.getName()).sort(), ['Dashboard', 'Guest List']);
+    assert.equal(f.guests.data[1][3], id);
+    assert.equal(f.guests.data[1][4], 'Sent');
+    assert.equal(f.app.save(f.request).household.status, 'Accepted');
+    assert.equal(f.stored().requests.length, 1);
+    assert.equal(JSON.parse(f.props.get('TWO_TAB_MIGRATION')).state, 'completed');
+    f.context.api.simplifyWeddingSpreadsheet();
+    assert.equal(f.backups.length, 1);
+});
+
+test('migration refuses unknown tabs without copying or deleting anything', () => {
+    const f = legacyFixture(); f.sheet('Personal budget', ['Do not delete']);
+    assert.throws(() => f.context.api.simplifyWeddingSpreadsheet(), /unrelated tabs/);
+    assert.equal(f.deleted.length, 0);
+    assert.equal(f.backups.length, 0);
+});
+
+test('migration preserves old tabs and backup if note write fails', () => {
+    const f = legacyFixture(); f.faults.note = true;
+    assert.throws(() => f.context.api.simplifyWeddingSpreadsheet(), /note failed/);
+    assert.equal(f.deleted.length, 0);
+    assert.equal(f.backups.length, 1);
+    assert.equal(JSON.parse(f.props.get('TWO_TAB_MIGRATION')).state, 'migrating');
+    assert.throws(() => f.context.api.simplifyWeddingSpreadsheet(), /unfinished two-tab migration/);
+});
+
+test('migration refuses missing and orphan household records', () => {
+    const missing = legacyFixture(); missing.workbook.getSheetByName(missing.schema.technical).data.length = 1;
+    assert.throws(() => missing.context.api.simplifyWeddingSpreadsheet(), /Orphan RSVP history/);
+    const orphan = legacyFixture(); orphan.guests.data.length = 1;
+    assert.throws(() => orphan.context.api.simplifyWeddingSpreadsheet(), /Orphan technical records/);
+    assert.equal(missing.backups.length + orphan.backups.length, 0);
 });

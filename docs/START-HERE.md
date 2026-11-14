@@ -1,62 +1,64 @@
-# Publish the invitation and send guest links
+# Setup checklist
 
-Guests enter only **Family name**, **Accept / Decline**, and **Number attending** (when accepting). Your Guest List keeps exactly nine columns. The spreadsheet stays private; guests receive their own invitation URL, never the spreadsheet or the whole guest list.
+The working Google spreadsheet will contain **Dashboard** and **Guest List only**. There are no hidden storage tabs. Guests reply with their family name, accept/decline and number attending.
 
-## 1. Check what already exists — do not reset anything
+**Already using an Apps Script backend or an existing tracker?** Follow [Existing spreadsheet](SETUP.md#existing-spreadsheet) first. Do not run new setup or delete old tabs to upgrade.
 
-Open the Google Apps Script project whose **Executions** contains the failed run. Privately compare its Script ID in **Project Settings** with any other candidate projects, and its **Deploy → Manage deployments** URL with the published website's `apiEndpoint`. A spreadsheet-bound script and a standalone project have separate Script Properties, even when they access the same spreadsheet. Do not create another project yet.
+## 1. Publish the website
 
-Check **Project Settings → Script properties** for `SITE_URL`, `APP_SETTINGS_JSON`, `SPREADSHEET_ID`, `SOURCE_SPREADSHEET_ID`, `SOURCE_SHEET_ID` and `TRACKER_CONVERSION`. Retain all values privately. With the current v2 **Code.gs** saved in the confirmed v2 project, run `diagnoseWeddingConfiguration()` for a redacted inventory. It reads only these properties; it does not fetch configuration, open/edit sheets or create anything. It cannot discover other projects or prove workbook state.
+1. Edit `src/WeddingInvitation/wwwroot/config.json`: check names, venue, wedding dates and RSVP deadline. Leave `apiEndpoint` empty for the first publish.
+2. Push the repository to GitHub. In **Settings → Pages**, select **GitHub Actions**.
+3. Push/merge your changes to `main` and wait for the deployment workflow to finish.
+4. Copy the published website URL. Open that URL followed by `config.json` and check that your settings appear.
 
-- **TRACKER_CONVERSION is `backup-created`, `converting`, malformed or unrecognized:** stop, even if `SPREADSHEET_ID` exists. ssss`checkWeddingSetup()` failed before opening the workbook. Once the project and published `SITE_URL` are confirmed, run `syncConfigurationFromWebsite()` to restore settings only, then `checkWeddingSetup()` only if the existing workbook is configured and conversion state is safe. Sync fetches and validates the public config and writes only `APP_SETTINGS_JSON`; it does not create/convert sheets or set `SPREADSHEET_ID`. Invalid JSON/deadline errors require the same configuration review, not setup.
-- **Properties are absent:** this may be the wrong/new project or lost properties. Check other candidate projects, their execution history, and the actual original workbook for backups/system tabs before deciding conversion never ran. Do not point `SPREADSHEET_ID` at an unconverted tracker to bypass the error.
-- **Only the original unconverted tracker exists, with no configured backend or previous conversion after those checks:** continue with step 3.
-- **Still unsure:** do not run setup/conversion. Share only the redacted diagnostic, standard tab presence and header row (not guest rows, property values, IDs or private links). For backups, report presence only.
+Example URL format: `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/`. Replace both placeholders with your actual published address. Do not use localhost.
 
-`SITE_URL` must be the actual published HTTPS invitation folder ending in `/`, serving the current `config.json`; `localhost:5080` is not usable by Google's runtime. Sync changes server settings, so verify the published dates and limits first. `checkWeddingSetup()` is a configured-workbook validator, not an initial discovery tool; its output includes a private workbook URL and should not be posted publicly. Retain the existing deployment URL and deploy a **New version** when updating production code.
+## 2. Add the Google Apps Script files and value
 
-## 2. Convert the original tracker once, if needed
+1. Create a new standalone Apps Script project using the Google account that will own the spreadsheet.
+2. Replace `Code.gs` with [google-apps-script/v2/Code.gs](../google-apps-script/v2/Code.gs).
+3. In **Project Settings**, enable **Show appsscript.json manifest file**. Replace that file with [appsscript.json](../google-apps-script/v2/appsscript.json).
+4. In **Project Settings → Script properties → Add script property**, enter:
 
-Use [the private conversion instructions](../../../../Downloads/Our-wedding-main/private-guests/CONVERT-EXISTING-TAB.md) locally; they contain your source spreadsheet/tab IDs. In a fresh Apps Script project:
+| Property | Value |
+| --- | --- |
+| `SITE_URL` | Your published HTTPS website URL, ending in `/`, e.g. `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/` |
 
-1. Add the latest **Code.gs**, **ImportGuestTracker.gs**, and **ConvertGuestTracker.gs** from `google-apps-script/v2`, plus its `appsscript.json` manifest.
-2. Set **SITE_URL** to the published website folder URL from step 1, ending in `/`. Set the two source properties from the private guide.
-3. Run **previewGuestTrackerConversion** and review its log. Then run **convertExistingGuestTracker** and authorize Google access.
+Click **Save script properties**. Do not paste the placeholder unchanged. You do not need to edit constants in `Code.gs` or add a settings tab.
 
-This backs up the selected tab and converts it in the same spreadsheet. It adds the dashboard, RSVP history and hidden technical storage. Do **not** run either new-spreadsheet function for this path. If any guard/error appears, stop rather than clearing it.
+## 3. Create the two-tab spreadsheet
 
-Your Guest List headers, in order, are:
+1. In the editor's function dropdown, select **setupNewWeddingSpreadsheet**, then click **Run**.
+2. Authorize the requested Google access. Open the spreadsheet URL shown in the execution log.
+3. Confirm that only **Dashboard** and **Guest List** exist.
 
-| A | B | C | D | E | F | G | H | I |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Family side | Relationship type | Family Name | Invite ID | Invitation Status | Invitation URL | RSVP Response | Epected attendance | RSVP No of People |
+The script automatically saves `SPREADSHEET_ID` and `APP_SETTINGS_JSON`. Leave these alone. Run setup only once.
 
-Keep **Epected attendance** spelled exactly this way. Hidden technical storage is still required for reliable saves; hiding is not security. Keep the workbook and backups **Restricted**, not published to the web.
+## 4. Connect the website to Apps Script
 
-## 3. Connect RSVP
+1. Choose **Deploy → New deployment → Web app**.
+2. Set **Execute as: Me** and **Who has access: Anyone**, then deploy.
+3. Copy the URL ending in `/exec`. Its format is `https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec`.
+4. Paste the actual URL into **apiEndpoint** in `src/WeddingInvitation/wwwroot/config.json`. Publish the website again.
 
-- In Apps Script choose **Deploy → New deployment → Web app**: **Execute as Me**, access **Anyone**. For an existing deployment, use **Manage deployments → Edit → New version → Deploy** instead.
-- Copy the production URL ending **`/exec`** (not `/dev`, not the spreadsheet URL).
-- Paste it into **apiEndpoint** in `src/WeddingInvitation/wwwroot/config.json`.
-- Commit/upload that change and wait for GitHub Actions to publish again.
+**These are different values:** `SITE_URL` is the website address; `apiEndpoint` is the Apps Script address. Do not use `/dev` or the spreadsheet URL for either one.
 
-If your Google organization blocks anonymous web apps, its policy must be resolved before guests can RSVP.
+## 5. Add and test a household
 
-## 4. Prepare and test one household
+1. In Guest List, add a test row: **Family side** = `Groom` or `Bride`, **Relationship type** = `Friends`, **Family Name** = `Test Household`, **Epected attendance** = `2`.
+2. Leave the other cells blank. Run **checkWeddingSetup**, then **prepareInvitationLinks** in Apps Script.
+3. Open the generated **Invitation URL** in column F in an incognito browser.
+4. Accept, change the count, then decline. Check columns G/I and Dashboard. Also test on a phone.
+5. Delete the entire test household row when finished; do not clear only its Invite ID or note.
 
-- Fill blank **Epected attendance** values with each household's expected size (1–30). Leave guest response fields alone.
-- Run **checkWeddingSetup**, then **prepareInvitationLinks**. This creates links but sends nothing.
-- Use a clearly labeled test household. Open its **Invitation URL** from column **F** in a signed-out/incognito browser.
-- Test accepting, changing the family name/count, and declining. Verify G (response), I (attending count), the dashboard and RSVP history update. The test writes real data—do not test on a guest's record accidentally.
-- Test on a phone before sending real invitations. A failed save must not be treated as confirmed.
+This test writes real spreadsheet data. Use a test household, not a real guest's row.
 
-## 5. Send invitations
+## 6. Share real invitations
 
-- Copy each household's **Invitation URL** (F) into WhatsApp, email or your chosen messenger. Send only that household's link.
-- After actually sending it, manually set **Invitation Status** (E) to **Sent**. Otherwise leave **Not sent**.
-- **RSVP Response** (G) starts **Pending** and changes to **Accepted / Declined** when the guest saves.
-- Add future households as new rows with side, relationship, family name and expected attendance. Leave Invite ID blank only for new manual rows; run **prepareInvitationLinks** again. Do not change existing IDs or edit hidden records.
+Add real households in the same way and run **prepareInvitationLinks**. Send each household its own column F link privately. After sending, change column E (**Invitation Status**) to **Sent**.
 
-No automatic messages are sent. The RSVP deadline remains **8 August 2027, end of day UK time**.
+The script sends no messages. Keep the workbook and backups **Restricted**. Do not edit Invite IDs, generated links or cell notes. Sort complete rows using the Guest List filter, not individual columns.
 
-For detailed troubleshooting, see [SETUP.md](SETUP.md). For column ownership and recovery behavior, see [SPREADSHEET.md](SPREADSHEET.md).
+For later date/limit changes, publish `config.json`, then run **syncConfigurationFromWebsite**. For later script changes, use **Deploy → Manage deployments → Edit → New version → Deploy** to keep the same `/exec` URL.
+
+Need help? See [setup help](SETUP.md) or [Guest List column guide](SPREADSHEET.md).

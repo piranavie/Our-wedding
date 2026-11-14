@@ -1,53 +1,44 @@
 # Wedding Invitation
 
-**`src/WeddingInvitation`** is a .NET 10 Blazor WebAssembly app hosted on GitHub Pages, with a private Google Sheets + Apps Script RSVP backend.
+A .NET 10 invitation website with Google Apps Script RSVP storage. The private working spreadsheet has **only two tabs**:
 
-## Start here
+- **Dashboard** — automatic RSVP totals.
+- **Guest List** — one row per household, with nine columns.
 
-1. Follow **[the simple hosting-to-sharing checklist](docs/START-HERE.md)**. Check existing Google setup before running conversion again.
-2. Edit **[`src/WeddingInvitation/wwwroot/config.json`](../../../Downloads/Our-wedding-main/src/WeddingInvitation/wwwroot/config.json)** — the application's configuration file.
-3. Run locally with `dotnet run --project src/WeddingInvitation --urls http://localhost:5080`, then open `http://localhost:5080`.
-4. Follow **[the Git branch checklist](docs/GIT-WORKFLOW.md)**. Branches run automated checks; only `main` deploys the website.
-5. Inspect existing Apps Script properties and workbook state before choosing configuration sync, recovery or conversion. For an unconverted tracker, use the guarded **in-place conversion** to retain the existing workbook/tab and a verified backup. Do not run new-workbook setup for that path.
-6. Connect the verified backend's `/exec` URL through `apiEndpoint`, then prepare and privately share household links.
+No extra settings, RSVP, technical or backup tabs are created. Save/retry metadata is kept in Guest List cell notes. Invitations are sent manually.
 
-**Guest List uses exactly nine columns:** Family side, Relationship type, Family Name, Invite ID, Invitation Status, Invitation URL, RSVP Response, Epected attendance, RSVP No of People. Set Invitation Status to **Not sent / Sent** manually; guests set RSVP Response to **Accepted / Declined**, with **Pending** before replying. Technical records are stored separately in the hidden **RSVP Technical** tab. Use the current setup/conversion scripts; the old 17-column schema is not compatible with this backend.
+## Set it up
 
-New-workbook setup leaves the old spreadsheet untouched; in-place conversion deliberately changes the selected existing tab after backup verification. Local source changes do not deploy or authorize Google services. Never clear `SPREADSHEET_ID` or `TRACKER_CONVERSION` to retry.
+Follow **[the setup checklist](docs/START-HERE.md)** from publishing the website to sharing guest links.
 
-## Delivered features
+For a new setup, add this value in Apps Script → **Project Settings → Script properties**:
 
-- Envelope, scratch reveal, artwork zoom, programme, directions, local times, calendar download and optional music.
-- Household-scoped RSVP: family name, accept/decline and count, with a server-enforced deadline.
-- Nine-column Guest List, hidden technical records, RSVP audit and dashboard; invitations are shared manually.
-- Validation, formula-injection protection, concurrency checks, retry handling, keyboard access and reduced-motion support.
-
-## Architecture
-
-| Area | Responsibility |
+| Property | Value to enter |
 | --- | --- |
-| `Models/` | Typed configuration, household DTOs and validated RSVP form |
-| `Services/` | Dependency-injected configuration, API, browser and calendar services |
-| `Components/` | Reusable invitation, music, local time, countdown, calendar and RSVP UI |
-| `wwwroot/config.json` | Public configuration example used by both app and backend setup |
-| `wwwroot/css/`, `wwwroot/js/` | Responsive theme and minimal browser-specific interop |
-| `google-apps-script/v2/` | Sheet repository, RSVP application service and owner setup functions |
-| `tests/` | Offline backend/browser tests and package-free C# checks |
+| `SITE_URL` | `https://YOUR-USERNAME.github.io/YOUR-REPOSITORY/` — replace with your published website URL, including the final `/` |
 
-See **[spreadsheet schema and dashboard formulas](docs/SPREADSHEET.md)** and **[the release checklist](docs/SETUP.md#release-checklist)**.
+Run `setupNewWeddingSpreadsheet` once. It creates the two tabs and automatically saves `SPREADSHEET_ID` and `APP_SETTINGS_JSON`; do not type those values yourself.
 
-## Files to maintain
+After deploying Apps Script, put its URL `https://script.google.com/macros/s/YOUR-DEPLOYMENT-ID/exec` into `apiEndpoint` in [config.json](src/WeddingInvitation/wwwroot/config.json), replacing the placeholder with the real deployment URL. Publish the website again.
 
-- **Invitation text/settings:** `src/WeddingInvitation/wwwroot/config.json`. `apiEndpoint` is the Apps Script `/exec` URL, not `SITE_URL`.
-- **Artwork:** the two WebP files in `wwwroot/assets/`. Text inside images is independent of config.
-- **Appearance:** `wwwroot/css/`. All three stylesheets are active; `original` in a filename does not mean unused.
-- **Backend:** `google-apps-script/v2/Code.gs` and `appsscript.json`. Install both optional tracker scripts for in-place conversion; retain their backup/recovery guards.
-- **Private material:** keep guest data, workbook IDs, backups and generated invitation links outside Git. `private-guests/` is ignored and its local guide is not included in a clone. Public conversion instructions are in [SETUP.md](docs/SETUP.md#back-up-and-convert-the-existing-tab-in-place).
+**Already have a spreadsheet?** Use [the existing-workbook instructions](docs/SETUP.md#existing-spreadsheet) instead of running new setup. Do not delete old storage tabs or clear Script Properties manually.
 
-## Tests
+## Daily use
 
-- `node --test tests/*.test.cjs` (Node 22+, no npm install)
-- `dotnet run --project tests/WeddingInvitation.Checks -c Release`
-- `dotnet build src/WeddingInvitation/WeddingInvitation.csproj -c Release`
+1. Add each household's side, relationship, family name and expected attendance in Guest List.
+2. Run `prepareInvitationLinks` in Apps Script.
+3. Send each household its own **Invitation URL** from column F.
+4. Set **Invitation Status** to **Sent** after sending. Guest replies and Dashboard totals update automatically.
 
-Tests do not access live spreadsheets or send messages. No sample phone numbers are sent anything automatically.
+See [column help](docs/SPREADSHEET.md) and [setup help](docs/SETUP.md). Keep the spreadsheet, backups and guest links private. Never edit Invite IDs or their cell notes.
+
+## Development and tests
+
+- Edit invitation text, dates and limits in `src/WeddingInvitation/wwwroot/config.json`.
+- Run locally: `dotnet run --project src/WeddingInvitation --urls http://localhost:5080`.
+- Backend files: `google-apps-script/v2/Code.gs` and `appsscript.json`.
+- Node checks: `node --test tests/*.test.cjs` (Node 22+, no npm install).
+- C# checks: `dotnet run --project tests/WeddingInvitation.Checks -c Release`.
+- Build: `dotnet build src/WeddingInvitation/WeddingInvitation.csproj -c Release`.
+
+Tests do not access live spreadsheets or send messages.

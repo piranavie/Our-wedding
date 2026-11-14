@@ -2,7 +2,7 @@
   "coupleNames": "Prakanth & Piranavie",
   "welcomeText": "With the blessings of our families, we invite you to share in our joy.",
   "blessingText": "Two hearts, two families, one beautiful beginning. Join us for our Hindu Thaali wedding.",
-  "apiEndpoint": "",
+  "apiEndpoint": "https://script.google.com/macros/s/AKfycbwqULcwbhAHAl8yu1Nukqth_qA8qNmD3TuuRRtWQtx6_BQ9We7xM5c0ns_yEtqioKRI/exec",
   "invitationImage": "assets/invitation.webp",
   "saveTheDateImage": "assets/save-the-date.webp",
   "musicUrl": "",
@@ -34,10 +34,30 @@
     "eventId": "prakanth-piranavie-20270828@wedding-invitation"
   },
   "programme": [
-    { "title": "Vanakkam · வணக்கம்", "description": "A warm welcome to our family and friends.", "start": "2027-08-28T10:00:00+01:00" },
-    { "title": "Sacred wedding ceremonies", "description": "Celebrating cherished Sri Lankan Tamil traditions.", "start": "2027-08-28T10:15:00+01:00" },
-    { "title": "Thaali Kattuthal · தாலி கட்டுதல்", "description": "The sacred moment of our union, with your blessings.", "start": "2027-08-28T11:30:00+01:00" },
-    { "title": "Thirumana Virundhu", "description": "Join us for a traditional wedding feast.", "start": "2027-08-28T12:30:00+01:00" },
-    { "title": "Wedding celebrations & photo time", "description": "Photo time with family and friends, followed by dancing, laughter and togetherness.", "start": "2027-08-28T15:00:00+01:00" }
+    {
+      "title": "Vanakkam · வணக்கம்",
+      "description": "A warm welcome to our family and friends.",
+      "start": "2027-08-28T10:00:00+01:00"
+    },
+    {
+      "title": "Sacred wedding ceremonies",
+      "description": "Celebrating cherished Sri Lankan Tamil traditions.",
+      "start": "2027-08-28T10:15:00+01:00"
+    },
+    {
+      "title": "Thaali Kattuthal · தாலி கட்டுதல்",
+      "description": "The sacred moment of our union, with your blessings.",
+      "start": "2027-08-28T11:30:00+01:00"
+    },
+    {
+      "title": "Thirumana Virundhu",
+      "description": "Join us for a traditional wedding feast.",
+      "start": "2027-08-28T12:30:00+01:00"
+    },
+    {
+      "title": "Wedding celebrations & photo time",
+      "description": "Photo time with family and friends, followed by dancing, laughter and togetherness.",
+      "start": "2027-08-28T15:00:00+01:00"
+    }
   ]
 }
